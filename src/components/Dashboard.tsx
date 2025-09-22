@@ -1,5 +1,5 @@
 import React from 'react';
-import { TrendingUp, TrendingDown, Clock, AlertCircle } from 'lucide-react';
+import { TrendingUp, TrendingDown, Clock, AlertCircle, Bell } from 'lucide-react';
 import { RateData } from '../App';
 
 interface DashboardProps {
@@ -46,12 +46,12 @@ export function Dashboard({ rateData, isLoading, error }: DashboardProps) {
   return (
     <div className="space-y-6 animate-slide-up">
       {/* Header */}
-      <div className="text-center mb-8">
+        <div className="text-center mb-8">
         <h1 className="text-4xl font-bold text-foreground mb-2">Live Lending Rates</h1>
-        <p className="text-lg text-muted_foreground">Real-time USDT and USDC rates from Morpho Protocol</p>
+        <p className="text-lg text-muted_foreground">Real-time USDT and USDC supply rates from {rateData?.protocol || 'Morpho Protocol'}</p>
         {rateData && (
           <p className="text-sm text-muted_foreground mt-2">
-            Last updated: {formatTimestamp(rateData.timestamp)}
+            Last updated: {formatTimestamp(rateData.timestamp)} • Data from largest markets by TVL
           </p>
         )}
       </div>
@@ -85,7 +85,7 @@ export function Dashboard({ rateData, isLoading, error }: DashboardProps) {
           <div className="mt-4 pt-4 border-t border-border">
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted_foreground">Protocol</span>
-              <span className="font-medium">Morpho</span>
+              <span className="font-medium">{rateData?.protocol || 'Morpho Blue'}</span>
             </div>
           </div>
         </div>
@@ -117,7 +117,7 @@ export function Dashboard({ rateData, isLoading, error }: DashboardProps) {
           <div className="mt-4 pt-4 border-t border-border">
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted_foreground">Protocol</span>
-              <span className="font-medium">Morpho</span>
+              <span className="font-medium">{rateData?.protocol || 'Morpho Blue'}</span>
             </div>
           </div>
         </div>

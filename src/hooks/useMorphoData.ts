@@ -1,6 +1,28 @@
 import { useState, useEffect } from 'react';
 import { RateData } from '../App';
 
+// Morpho Blue GraphQL API endpoint
+const MORPHO_API_ENDPOINT = 'https://blue-api.morpho.org/graphql';
+
+interface MorphoMarketResponse {
+  data: {
+    markets: {
+      items: Array<{
+        uniqueKey: string;
+        loanAsset: {
+          symbol: string;
+        };
+        supplyAPY: string;
+        borrowAPY: string;
+        state: {
+          supplyAssetsUsd: string;
+          borrowAssetsUsd: string;
+        };
+      }>;
+    };
+  };
+}
+
 export function useMorphoData() {
   const [rateData, setRateData] = useState<RateData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -12,21 +34,81 @@ export function useMorphoData() {
         setIsLoading(true);
         setError(null);
 
-        // Simulate API call to Morpho data
-        // In production, this would fetch from Morpho smart contracts or a data provider
-        await new Promise(resolve => setTimeout(resolve, 1500));
+        // GraphQL query to fetch stablecoin lending rates from Morpho Blue
+        const query = `
+          query {
+            markets(
+              where: {
+                loanAsset: { symbol_in: ["USDC", "USDT"] }
+              }
+              orderBy: supplyAssetsUsd
+              orderDirection: desc
+              first: 10
+            ) {
+              items {
+                uniqueKey
+                loanAsset {
+                  symbol
+                }
+                supplyAPY
+                borrowAPY
+                state {
+                  supplyAssetsUsd
+                  borrowAssetsUsd
+                }
+              }
+            }
+          }
+        `;
 
-        // Mock data - in production, replace with actual Morpho Protocol integration
-        const mockData: RateData = {
+        const response = await fetch(MORPHO_API_ENDPOINT, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ query }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const data: MorphoMarketResponse = await response.json();
+
+        if (!data.data || !data.data.markets || !data.data.markets.items) {
+          throw new Error('Invalid response structure from Morpho API');
+        }
+
+        const markets = data.data.markets.items;
+
+        // Find the largest USDC and USDT markets by TVL (Total Value Locked)
+        const usdcMarket = markets
+          .filter(market => market.loanAsset.symbol === 'USDC')
+          .sort((a, b) => parseFloat(b.state.supplyAssetsUsd) - parseFloat(a.state.supplyAssetsUsd))[0];
+
+        const usdtMarket = markets
+          .filter(market => market.loanAsset.symbol === 'USDT')
+          .sort((a, b) => parseFloat(b.state.supplyAssetsUsd) - parseFloat(a.state.supplyAssetsUsd))[0];
+
+        // Convert APY from decimal to percentage
+        const usdcRate = usdcMarket ? parseFloat(usdcMarket.supplyAPY) * 100 : 0;
+        const usdtRate = usdtMarket ? parseFloat(usdtMarket.supplyAPY) * 100 : 0;
+
+        const rateData: RateData = {
           timestamp: new Date(),
-          usdtRate: 4.25 + (Math.random() - 0.5) * 0.5, // 4.0-4.5% range
-          usdcRate: 4.18 + (Math.random() - 0.5) * 0.4, // 3.98-4.38% range
-          protocol: 'Morpho'
+          usdcRate,
+          usdtRate,
+          protocol: 'Morpho Blue'
         };
 
-        setRateData(mockData);
+        setRateData(rateData);
       } catch (err) {
-        setError('Failed to fetch Morpho lending rates. Please try again.');
+        console.error('Error fetching Morpho data:', err);
+        setError(
+          err instanceof Error 
+            ? `Failed to fetch Morpho lending rates: ${err.message}` 
+            : 'Failed to fetch Morpho lending rates. Please try again.'
+        );
       } finally {
         setIsLoading(false);
       }
@@ -34,8 +116,8 @@ export function useMorphoData() {
 
     fetchMorphoData();
 
-    // Set up real-time updates every 30 seconds
-    const interval = setInterval(fetchMorphoData, 30000);
+    // Set up real-time updates every 60 seconds (to avoid rate limiting)
+    const interval = setInterval(fetchMorphoData, 60000);
 
     return () => clearInterval(interval);
   }, []);
